@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MotoCode PRO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body,#root{height:100%;background:#07070f;color:#e2e8f0;font-family:'Rajdhani',sans-serif;overflow:hidden;}
+
+  /* Cyber grid */
+  .cyber-bg{
+    background-color:#07070f;
+    background-image:
+      linear-gradient(rgba(14,165,233,0.04) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(14,165,233,0.04) 1px,transparent 1px);
+    background-size:48px 48px;
+  }
+
+  /* Glass */
+  .glass{
+    background:rgba(255,255,255,0.04);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,0.07);
+    border-radius:16px;
+  }
+
+  /* Flip card */
+  .fc{perspective:1200px;}
+  .fi{position:relative;width:100%;height:210px;transition:transform .55s cubic-bezier(.4,0,.2,1);transform-style:preserve-3d;}
+  .fi.flipped{transform:rotateY(180deg);}
+  .ff,.fb{
+    position:absolute;top:0;left:0;width:100%;height:100%;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    border-radius:16px;
+  }
+  .fb{transform:rotateY(180deg);}
+
+  /* Scroll */
+  .sc{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+
+  /* Animations */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+  .ai{animation:fadeUp .28s ease forwards;}
+  @keyframes pdot{0%,100%{opacity:1;}50%{opacity:.25;}}
+  .pulse{animation:pdot 1.6s infinite;}
+  @keyframes glowG{0%,100%{box-shadow:0 0 8px rgba(74,222,128,.35);}50%{box-shadow:0 0 22px rgba(74,222,128,.75);}}
+  .glowG{animation:glowG 2s infinite;}
+
+  /* Inputs */
+  .ci{
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(14,165,233,0.22);
+    color:#e2e8f0;font-family:'Rajdhani',sans-serif;font-weight:500;
+    outline:none;transition:border-color .2s,box-shadow .2s;
+    width:100%;
+  }
+  .ci:focus{border-color:rgba(14,165,233,.6);box-shadow:0 0 12px rgba(14,165,233,.2);}
+  .ci::placeholder{color:rgba(100,116,139,.6);}
+  .cs{background:rgba(0,0,0,.5);border:1px solid rgba(14,165,233,.22);color:#e2e8f0;
+      font-family:'Rajdhani',sans-serif;outline:none;}
+  .cs option{background:#0d0d1a;}
+
+  /* Misc */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  input[type="number"]{-moz-appearance:textfield;}
+  ::-webkit-scrollbar{width:3px;}
+  ::-webkit-scrollbar-thumb{background:rgba(14,165,233,.25);border-radius:2px;}
+  .bp{transition:transform .1s,opacity .1s;cursor:pointer;}
+  .bp:active{transform:scale(.94);opacity:.85;}
+  .sep{border:none;height:1px;background:linear-gradient(90deg,transparent,rgba(14,165,233,.25),transparent);margin:12px 0;}
+  .golden{background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.38);
+          box-shadow:0 0 18px rgba(251,191,36,.08),inset 0 0 18px rgba(251,191,36,.03);border-radius:16px;}
+  .pbar{background:linear-gradient(90deg,#0ea5e9,#4ade80);box-shadow:0 0 10px rgba(14,165,233,.45);}
+  .nosel{user-select:none;-webkit-user-select:none;}
+  textarea.ci{resize:none;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const {useState, useEffect, useCallback} = React;
+
+/* ── localStorage ── */
+const LS = {
+  get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch{return d;}},
+  set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
+};
+
+/* ── SVG base ── */
+const Svg = ({size=20,color='currentColor',children})=>(
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    {children}
+  </svg>
+);
+
+/* ── Icons ── */
+const I = {
+  Target:({size,color})=>(
+    <Svg size={size} color={color}>
+      <circle cx="12" cy="12" r="10"/>
+      <circle cx="12" cy="12" r="6"/>
+      <circle cx="12" cy="12" r="2" fill={color||'currentColor'}/>
+    </Svg>
+  ),
+  Book:({size,color})=>(
+    <Svg size={size} color={color}>
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+    </Svg>
+  ),
+  Zap:({size,color})=>(
+    <Svg size={size} color={color}>
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill={color||'currentColor'} stroke={color||'currentColor'}/>
+    </Svg>
+  ),
+  Trash:({size,color})=>(
+    <Svg size={size} color={color}>
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+      <line x1="10" y1="11" x2="10" y2="17"/>
+      <line x1="14" y1="11" x2="14" y2="17"/>
+    </Svg>
+  ),
+  Edit:({size,color})=>(
+    <Svg size={size} color={color}>
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </Svg>
+  ),
+  Plus:({size,color})=>(
+    <Svg size={size} color={color}>
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </Svg>
+  ),
+  X:({size,color})=>(
+    <Svg size={size} color={color}>
+      <line x1="18" y1="6" x2="6" y2="18"/>
+      <line x1="6" y1="6" x2="18" y2="18"/>
+    </Svg>
+  ),
+  Check:({size,color})=>(
+    <Svg size={size} color={color}>
+      <polyline points="20 6 9 17 4 12"/>
+    </Svg>
+  ),
+  Save:({size,color})=>(
+    <Svg size={size} color={color}>
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+      <polyline points="17 21 17 13 7 13 7 21"/>
+      <polyline points="7 3 7 8 15 8"/>
+    </Svg>
+  ),
+  Cal:({size,color})=>(
+    <Svg size={size} color={color}>
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+      <line x1="16" y1="2" x2="16" y2="6"/>
+      <line x1="8" y1="2" x2="8" y2="6"/>
+      <line x1="3" y1="10" x2="21" y2="10"/>
+    </Svg>
+  ),
+  Award:({size,color})=>(
+    <Svg size={size} color={color}>
+      <circle cx="12" cy="8" r="7"/>
+      <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>
+    </Svg>
+  ),
+  Reset:({size,color})=>(
+    <Svg size={size} color={color}>
+      <polyline points="1 4 1 10 7 10"/>
+      <path d="M3.51 15a9 9 0 1 0 .49-9.14L1 10"/>
+    </Svg>
+  ),
+  Flip:({size,color})=>(
+    <Svg size={size} color={color}>
+      <path d="M17 2l4 4-4 4"/>
+      <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+      <path d="M7 22l-4-4 4-4"/>
+      <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+    </Svg>
+  ),
+};
+
+/* ── Helpers ── */
+const scoreColor = n => n>=35?'#4ade80':n>=30?'#fbbf24':'#f87171';
+const scoreLabel = n => n>=35?'✓ VALIDÉ':n>=30?'⚠ MOYEN':'✗ INSUFFISANT';
+
+const CATS = [
+  {id:'all',label:'Tout',c:'#94a3b8'},
+  {id:'Signalisation',label:'🚦 Signal.',c:'#0ea5e9'},
+  {id:'Mécanique',label:'⚙️ Méca.',c:'#a78bfa'},
+  {id:'Priorité',label:'⚠️ Priorité',c:'#fbbf24'},
+  {id:'Comportement',label:'🏍 Comport.',c:'#4ade80'},
+  {id:'Équipement',label:'🪖 Équip.',c:'#f87171'},
+];
+
+const INIT_CL = [
+  {id:1,label:"Niveau d'huile moteur (jauge dipstick)"},
+  {id:2,label:'Niveau de carburant (jauge tableau de bord)'},
+  {id:3,label:'Pression pneu avant (2.5 bar)'},
+  {id:4,label:'Pression pneu arrière (2.9 bar)'},
+  {id:5,label:'Usure des pneus (sculptures visibles)'},
+  {id:6,label:'Jeu de la chaîne (25-35 mm)'},
+  {id:7,label:'Levier frein avant (ferme, non spongieux)'},
+  {id:8,label:'Pédale frein arrière (fonctionnelle)'},
+  {id:9,label:'Feux avant, arrière et clignotants'},
+  {id:10,label:'Rétroviseurs bien réglés et propres'},
+];
+
+/* ═══════════════════════════════════════════
+   TAB 1 — COCKPIT
+═══════════════════════════════════════════ */
+function CockpitTab() {
+  const [examDate, setExamDate] = useState(()=>LS.get('ex',''));
+  const [dateInput, setDateInput] = useState(()=>LS.get('ex',''));
+  const [scores, setScores] = useState(()=>LS.get('sc',[]));
+  const [newScore, setNewScore] = useState('');
+
+  const saveDate = () => { LS.set('ex',dateInput); setExamDate(dateInput); };
+
+  const addScore = () => {
+    const n = parseInt(newScore,10);
+    if(isNaN(n)||n<0||n>40) return;
+    const e = {id:Date.now(),score:n,date:new Date().toLocaleDateString('fr-FR')};
+    const upd = [e,...scores];
+    setScores(upd); LS.set('sc',upd); setNewScore('');
+  };
+
+  const delScore = id => {
+    const upd = scores.filter(s=>s.id!==id);
+    setScores(upd); LS.set('sc',upd);
+  };
+
+  const daysLeft = examDate ? Math.ceil((new Date(examDate)-new Date())/86400000) : null;
+  const passed = scores.filter(s=>s.score>=35).length;
+  const goal = 10;
+  const pct = Math.round(Math.min(passed,goal)/goal*100);
+
+  const dayColor = daysLeft===null?'#4ade80':daysLeft<=7?'#f87171':daysLeft<=14?'#fbbf24':'#4ade80';
+
+  return (
+    <div className="sc h-full px-4 pt-4 pb-28 space-y-4">
+
+      {/* Exam date */}
+      <div className="glass p-4" style={{border:'1px solid rgba(14,165,233,0.25)'}}>
+        <div className="flex items-center gap-2 mb-3">
+          <I.Cal size={17} color="#0ea5e9"/>
+          <span style={{fontFamily:'Orbitron',fontSize:'0.68rem',color:'#0ea5e9',letterSpacing:'0.1em'}}>DATE D'EXAMEN</span>
+        </div>
+        <div className="flex gap-2">
+          <input type="date" className="ci rounded-xl px-3 py-2 flex-1" value={dateInput}
+            onChange={e=>setDateInput(e.target.value)} style={{fontSize:'0.95rem'}}/>
+          <button onClick={saveDate} className="bp px-4 py-2 rounded-xl font-bold text-sm"
+            style={{background:'rgba(14,165,233,0.12)',border:'1px solid rgba(14,165,233,0.45)',color:'#0ea5e9',whiteSpace:'nowrap'}}>
+            OK
+          </button>
+        </div>
+        {daysLeft!==null&&(
+          <div className="mt-4 text-center ai">
+            <div style={{fontFamily:'Orbitron',fontWeight:900,fontSize:'3.2rem',color:dayColor,lineHeight:1,textShadow:`0 0 24px ${dayColor}99`}}>
+              {daysLeft>0?daysLeft:'AUJD\'HUI'}
+            </div>
+            <div style={{fontFamily:'Orbitron',fontSize:'0.6rem',color:'#475569',letterSpacing:'0.18em',marginTop:4}}>
+              {daysLeft>1?'JOURS RESTANTS':daysLeft===1?'JOUR RESTANT':''}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Radar */}
+      <div className="glass p-4">
+        <div className="flex items-center gap-2 mb-4">
+          <I.Target size={17} color="#4ade80"/>
+          <span style={{fontFamily:'Orbitron',fontSize:'0.68rem',color:'#4ade80',letterSpacing:'0.1em'}}>RADAR DE PRÉPARATION</span>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.05)',borderRadius:99,height:12,overflow:'hidden',border:'1px solid rgba(255,255,255,0.07)'}}>
+          <div className="pbar h-full" style={{width:`${pct}%`,borderRadius:99,transition:'width .5s ease'}}/>
+        </div>
+        <div className="flex justify-between mt-2 mb-3">
+          <span style={{fontSize:'0.78rem',color:'#64748b',fontFamily:'Share Tech Mono,monospace'}}>
+            {passed}/{goal} séries ≥ 35/40
+          </span>
+          <span style={{fontSize:'0.78rem',fontWeight:700,color:pct>=100?'#4ade80':'#0ea5e9',fontFamily:'Orbitron'}}>
+            {pct}%
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {Array.from({length:goal},(_,i)=>(
+            <div key={i} style={{
+              width:30,height:30,borderRadius:'50%',
+              background:i<Math.min(passed,goal)?'rgba(74,222,128,0.15)':'rgba(255,255,255,0.03)',
+              border:`2px solid ${i<Math.min(passed,goal)?'#4ade80':'rgba(255,255,255,0.1)'}`,
+              display:'flex',alignItems:'center',justifyContent:'center',
+              boxShadow:i<Math.min(passed,goal)?'0 0 8px rgba(74,222,128,0.5)':'none',
+              transition:'all .3s',
+            }}>
+              {i<Math.min(passed,goal)&&<I.Check size={14} color="#4ade80"/>}
+            </div>
+          ))}
+        </div>
+        {pct>=100&&(
+          <div className="mt-3 text-center py-2 rounded-xl ai glowG"
+            style={{background:'rgba(74,222,128,0.07)',border:'1px solid rgba(74,222,128,0.3)'}}>
+            <span style={{color:'#4ade80',fontFamily:'Orbitron',fontSize:'0.65rem',letterSpacing:'0.14em'}}>
+              🏆 OBJECTIF ATTEINT — PRÊT POUR L'EXAMEN !
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Add score */}
+      <div className="glass p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <I.Plus size={17} color="#0ea5e9"/>
+          <span style={{fontFamily:'Orbitron',fontSize:'0.68rem',color:'#0ea5e9',letterSpacing:'0.1em'}}>SAISIR UN SCORE</span>
+        </div>
+        <div className="flex gap-2">
+          <input type="number" min="0" max="40" placeholder="Score / 40" className="ci rounded-xl px-4 py-3 flex-1"
+            value={newScore} onChange={e=>setNewScore(e.target.value)}
+            onKeyDown={e=>e.key==='Enter'&&addScore()}
+            style={{textAlign:'center',fontSize:'1.6rem',fontFamily:'Orbitron',fontWeight:700,letterSpacing:'0.06em'}}/>
+          <button onClick={addScore} className="bp flex items-center justify-center rounded-xl"
+            style={{
+              minWidth:56,background:'linear-gradient(135deg,rgba(14,165,233,0.25),rgba(14,165,233,0.1))',
+              border:'1px solid rgba(14,165,233,0.55)',color:'#0ea5e9',
+              boxShadow:'0 0 16px rgba(14,165,233,0.18)',
+            }}>
+            <I.Plus size={24} color="#0ea5e9"/>
+          </button>
+        </div>
+      </div>
+
+      {/* Score history */}
+      {scores.length>0&&(
+        <div className="glass p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <I.Award size={17} color="#fbbf24"/>
+            <span style={{fontFamily:'Orbitron',fontSize:'0.68rem',color:'#fbbf24',letterSpacing:'0.1em'}}>HISTORIQUE</span>
+            <span style={{marginLeft:'auto',fontSize:'0.72rem',color:'#475569',fontFamily:'Share Tech Mono,monospace'}}>
+              {scores.length} tests
+            </span>
+          </div>
+          <div className="space-y-2">
+            {scores.map((s,idx)=>{
+              const col = scoreColor(s.score);
+              return (
+                <div key={s.id} className="ai flex items-center gap-3 rounded-xl px-3 py-2"
+                  style={{background:'rgba(255,255,255,0.025)',border:`1px solid ${col}20`,animationDelay:`${idx*25}ms`}}>
+                  <div style={{fontFamily:'Orbitron',fontWeight:900,fontSize:'1.5rem',color:col,
+                    textShadow:`0 0 14px ${col}88`,minWidth:52,textAlign:'center'}}>
+                    {s.score}
+                  </div>
+                  <div style={{flex:1}}>
+                    <div style={{fontSize:'0.7rem',color:'#475569',fontFamily:'Share Tech Mono,monospace'}}>{s.date}</div>
+                    <div style={{fontSize:'0.76rem',color:col,fontWeight:600}}>{scoreLabel(s.score)} /40</div>
+                  </div>
+                  <button onClick={()=>delScore(s.id)} className="bp p-2 rounded-lg"
+                    style={{color:'#f87171',background:'rgba(248,113,113,0.07)',border:'1px solid rgba(248,113,113,0.2)'}}>
+                    <I.Trash size={16} color="#f87171"/>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {scores.length===0&&(
+        <div className="text-center py-10" style={{color:'#1e293b'}}>
+          <div style={{fontSize:'3rem'}}>📊</div>
+          <div style={{fontFamily:'Orbitron',fontSize:'0.62rem',letterSpacing:'0.16em',marginTop:10,color:'#334155'}}>
+            AUCUN SCORE ENREGISTRÉ
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   TAB 2 — CARNET D'ERREURS
+═══════════════════════════════════════════ */
+function ErreursTab() {
+  const [errors, setErrors] = useState(()=>LS.get('er',[]));
+  const [flipped, setFlipped] = useState({});
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [form, setForm] = useState({q:'',a:'',c:'Signalisation'});
+  const [catFilter, setCatFilter] = useState('all');
+
+  const save = arr => { setErrors(arr); LS.set('er',arr); };
+
+  const submit = () => {
+    if(!form.q.trim()||!form.a.trim()) return;
+    if(editId!==null){
+      save(errors.map(e=>e.id===editId?{...e,...form}:e));
+      setEditId(null);
+    } else {
+      save([{id:Date.now(),...form},...errors]);
+    }
+    setForm({q:'',a:'',c:'Signalisation'});
+    setShowForm(false);
+  };
+
+  const del = id => save(errors.filter(e=>e.id!==id));
+
+  const startEdit = err => {
+    setEditId(err.id);
+    setForm({q:err.q,a:err.a,c:err.c});
+    setShowForm(true);
+  };
+
+  const cancelForm = () => { setShowForm(false); setEditId(null); setForm({q:'',a:'',c:'Signalisation'}); };
+
+  const flip = id => setFlipped(f=>({...f,[id]:!f[id]}));
+
+  const catCfg = id => CATS.find(c=>c.id===id)||CATS[1];
+  const filtered = catFilter==='all'?errors:errors.filter(e=>e.c===catFilter);
+
+  return (
+    <div className="sc h-full px-4 pt-4 pb-28 space-y-4">
+
+      {/* Header + add button */}
+      <div className="flex items-center justify-between">
+        <div>
+          <div style={{fontFamily:'Orbitron',fontSize:'0.6rem',color:'#475569',letterSpacing:'0.15em'}}>RÉVISIONS ETM</div>
+          <div style={{fontFamily:'Orbitron',fontSize:'1rem',color:'#e2e8f0',fontWeight:700}}>
+            {errors.length} FICHE{errors.length!==1?'S':''}
+          </div>
+        </div>
+        <button onClick={()=>{cancelForm();setShowForm(true);}} className="bp flex items-center gap-2 px-4 py-2 rounded-xl"
+          style={{background:'rgba(14,165,233,0.12)',border:'1px solid rgba(14,165,233,0.45)',color:'#0ea5e9',
+            boxShadow:'0 0 12px rgba(14,165,233,0.14)',fontFamily:'Rajdhani',fontWeight:600}}>
+          <I.Plus size={17} color="#0ea5e9"/>
+          Ajouter
+        </button>
+      </div>
+
+      {/* Category chips */}
+      <div className="flex flex-wrap gap-2 nosel">
+        {CATS.map(cat=>(
+          <button key={cat.id} onClick={()=>setCatFilter(cat.id)} className="bp px-3 py-1 rounded-full"
+            style={{
+              background:catFilter===cat.id?`${cat.c}18`:'rgba(255,255,255,0.03)',
+              border:`1px solid ${catFilter===cat.id?cat.c:'rgba(255,255,255,0.09)'}`,
+              color:catFilter===cat.id?cat.c:'#64748b',
+              boxShadow:catFilter===cat.id?`0 0 8px ${cat.c}44`:'none',
+              fontFamily:'Rajdhani',fontWeight:600,fontSize:'0.8rem',
+            }}>
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Add/Edit form */}
+      {showForm&&(
+        <div className="glass p-4 ai" style={{border:'1px solid rgba(14,165,233,0.3)'}}>
+          <div className="flex items-center justify-between mb-3">
+            <span style={{fontFamily:'Orbitron',fontSize:'0.65rem',color:'#0ea5e9',letterSpacing:'0.1em'}}>
+              {editId?'MODIFIER LA FICHE':'NOUVELLE FICHE'}
+            </span>
+            <button onClick={cancelForm} className="bp" style={{color:'#475569'}}>
+              <I.X size={18} color="#475569"/>
+            </button>
+          </div>
+          <div className="space-y-3">
+            <div>
+              <label style={{fontSize:'0.65rem',color:'#64748b',fontFamily:'Orbitron',letterSpacing:'0.08em'}}>QUESTION</label>
+              <textarea className="ci rounded-xl px-3 py-2 mt-1" rows={2} placeholder="La question du code moto…"
+                value={form.q} onChange={e=>setForm(f=>({...f,q:e.target.value}))}
+                style={{fontSize:'0.95rem',lineHeight:1.4}}/>
+            </div>
+            <div>
+              <label style={{fontSize:'0.65rem',color:'#64748b',fontFamily:'Orbitron',letterSpacing:'0.08em'}}>RÉPONSE CORRECTE</label>
+              <textarea className="ci rounded-xl px-3 py-2 mt-1" rows={2} placeholder="La bonne réponse…"
+                value={form.a} onChange={e=>setForm(f=>({...f,a:e.target.value}))}
+                style={{fontSize:'0.95rem',lineHeight:1.4}}/>
+            </div>
+            <div>
+              <label style={{fontSize:'0.65rem',color:'#64748b',fontFamily:'Orbitron',letterSpacing:'0.08em'}}>CATÉGORIE</label>
+              <select className="cs rounded-xl px-3 py-2 mt-1 w-full" value={form.c}
+                onChange={e=>setForm(f=>({...f,c:e.target.value}))}>
+                {CATS.filter(c=>c.id!=='all').map(c=><option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </div>
+            <button onClick={submit} className="bp w-full py-3 rounded-xl"
+              style={{background:'linear-gradient(135deg,rgba(14,165,233,0.2),rgba(74,222,128,0.12))',
+                border:'1px solid rgba(14,165,233,0.45)',color:'#e2e8f0',
+                fontFamily:'Orbitron',fontSize:'0.72rem',letterSpacing:'0.1em'}}>
+              <span style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8}}>
+                <I.Save size={15} color="#e2e8f0"/>
+                {editId?'ENREGISTRER':'AJOUTER LA FICHE'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Empty state */}
+      {filtered.length===0&&(
+        <div className="text-center py-10" style={{color:'#1e293b'}}>
+          <div style={{fontSize:'3rem'}}>📚</div>
+          <div style={{fontFamily:'Orbitron',fontSize:'0.62rem',letterSpacing:'0.16em',marginTop:10,color:'#334155'}}>
+            {catFilter==='all'?'AUCUNE FICHE CRÉÉE':'AUCUNE FICHE DANS CETTE CATÉGORIE'}
+          </div>
+        </div>
+      )}
+
+      {/* Flashcards */}
+      <div className="space-y-3">
+        {filtered.map((err,idx)=>{
+          const cat = catCfg(err.c);
+          const isFlipped = !!flipped[err.id];
+          return (
+            <div key={err.id} className="ai" style={{animationDelay:`${idx*25}ms`}}>
+              {/* Top row: category + actions */}
+              <div className="flex items-center justify-between mb-1 px-1">
+                <span style={{fontSize:'0.68rem',fontWeight:700,fontFamily:'Rajdhani',
+                  color:cat.c,background:`${cat.c}14`,padding:'2px 10px',borderRadius:99,
+                  border:`1px solid ${cat.c}36`}}>
+                  {cat.label}
+                </span>
+                <div className="flex gap-2">
+                  <button onClick={()=>startEdit(err)} className="bp p-2 rounded-lg"
+                    style={{color:'#0ea5e9',background:'rgba(14,165,233,0.07)',border:'1px solid rgba(14,165,233,0.2)'}}>
+                    <I.Edit size={15} color="#0ea5e9"/>
+                  </button>
+                  <button onClick={()=>del(err.id)} className="bp p-2 rounded-lg"
+                    style={{color:'#f87171',background:'rgba(248,113,113,0.07)',border:'1px solid rgba(248,113,113,0.2)'}}>
+                    <I.Trash size={15} color="#f87171"/>
+                  </button>
+                </div>
+              </div>
+              {/* Flip card */}
+              <div className="fc nosel" onClick={()=>flip(err.id)}>
+                <div className={`fi ${isFlipped?'flipped':''}`}>
+                  {/* Front */}
+                  <div className="ff glass p-4 flex flex-col justify-between"
+                    style={{background:'rgba(14,165,233,0.04)',borderColor:'rgba(14,165,233,0.2)'}}>
+                    <div>
+                      <div style={{fontSize:'0.6rem',color:'rgba(14,165,233,.55)',fontFamily:'Orbitron',
+                        letterSpacing:'0.12em',marginBottom:8}}>❓ QUESTION</div>
+                      <p style={{fontFamily:'Rajdhani',fontSize:'0.95rem',fontWeight:500,color:'#e2e8f0',lineHeight:1.45,
+                        display:'-webkit-box',WebkitLineClamp:4,WebkitBoxOrient:'vertical',overflow:'hidden'}}>
+                        {err.q}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-center gap-2"
+                      style={{color:'rgba(14,165,233,.35)',fontSize:'0.62rem',fontFamily:'Orbitron',marginTop:8}}>
+                      <I.Flip size={11} color="rgba(14,165,233,.35)"/>
+                      TOUCHER POUR LA RÉPONSE
+                    </div>
+                  </div>
+                  {/* Back */}
+                  <div className="fb glass p-4 flex flex-col justify-between"
+                    style={{background:'rgba(74,222,128,0.04)',borderColor:'rgba(74,222,128,0.2)'}}>
+                    <div>
+                      <div style={{fontSize:'0.6rem',color:'rgba(74,222,128,.65)',fontFamily:'Orbitron',
+                        letterSpacing:'0.12em',marginBottom:8}}>✅ RÉPONSE CORRECTE</div>
+                      <p style={{fontFamily:'Rajdhani',fontSize:'0.95rem',fontWeight:500,color:'#e2e8f0',lineHeight:1.45,
+                        display:'-webkit-box',WebkitLineClamp:4,WebkitBoxOrient:'vertical',overflow:'hidden'}}>
+                        {err.a}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-center gap-2"
+                      style={{color:'rgba(74,222,128,.35)',fontSize:'0.62rem',fontFamily:'Orbitron',marginTop:8}}>
+                      <I.Flip size={11} color="rgba(74,222,128,.35)"/>
+                      TOUCHER POUR LA QUESTION
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   TAB 3 — TERMINAL MT-07
+═══════════════════════════════════════════ */
+function TerminalTab() {
+  const [cl, setCl] = useState(()=>{
+    const saved = LS.get('cl',null);
+    return saved||INIT_CL.map(i=>({...i,done:false}));
+  });
+
+  const toggle = id => {
+    const upd = cl.map(i=>i.id===id?{...i,done:!i.done}:i);
+    setCl(upd); LS.set('cl',upd);
+  };
+
+  const reset = () => {
+    const r = INIT_CL.map(i=>({...i,done:false}));
+    setCl(r); LS.set('cl',r);
+  };
+
+  const done = cl.filter(i=>i.done).length;
+  const allDone = done===cl.length;
+
+  const Label = ({color,children})=>(
+    <div style={{fontFamily:'Orbitron',fontSize:'0.65rem',color,letterSpacing:'0.12em',marginBottom:8,display:'flex',alignItems:'center',gap:6}}>
+      <span style={{display:'inline-block',width:6,height:6,borderRadius:'50%',background:color,boxShadow:`0 0 6px ${color}`}}/>
+      {children}
+    </div>
+  );
+
+  const Step = ({n,title,desc,color})=>(
+    <div className="flex gap-3" style={{alignItems:'flex-start'}}>
+      <div style={{
+        minWidth:26,height:26,borderRadius:'50%',flexShrink:0,
+        background:`${color}18`,border:`2px solid ${color}55`,
+        display:'flex',alignItems:'center',justifyContent:'center',
+        fontFamily:'Orbitron',fontSize:'0.62rem',color,fontWeight:700,marginTop:2,
+      }}>{n}</div>
+      <div>
+        <div style={{fontFamily:'Rajdhani',fontWeight:700,color:'#e2e8f0',fontSize:'1rem',lineHeight:1.2}}>{title}</div>
+        <div style={{fontFamily:'Rajdhani',fontSize:'0.88rem',color:'#94a3b8',lineHeight:1.45,marginTop:2}}>{desc}</div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="sc h-full px-4 pt-4 pb-28 space-y-4">
+      <div>
+        <div style={{fontFamily:'Orbitron',fontSize:'0.6rem',color:'#475569',letterSpacing:'0.15em'}}>GUIDE DU DÉBUTANT ABSOLU</div>
+        <div style={{fontFamily:'Orbitron',fontSize:'1rem',color:'#e2e8f0',fontWeight:700}}>TERMINAL MT-07</div>
+      </div>
+
+      {/* BLOC 1 — Commandes */}
+      <div className="glass p-4">
+        <Label color="#fbbf24">BLOC 1 — LES COMMANDES</Label>
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            {emoji:'🤜',zone:'Main Droite',ctrl:'Frein Avant',sub:'Poignée de frein',col:'#f87171'},
+            {emoji:'🤛',zone:'Main Gauche',ctrl:'Embrayage',sub:"Poignée d'embrayage",col:'#a78bfa'},
+            {emoji:'🦶',zone:'Pied Gauche',ctrl:'Vitesses',sub:'Levier de vitesses',col:'#0ea5e9'},
+            {emoji:'🦵',zone:'Pied Droit',ctrl:'Frein Arrière',sub:'Pédale de frein',col:'#4ade80'},
+          ].map(c=>(
+            <div key={c.ctrl} className="rounded-2xl p-3"
+              style={{background:`${c.col}0b`,border:`1px solid ${c.col}2e`}}>
+              <div style={{fontSize:'1.7rem',marginBottom:4}}>{c.emoji}</div>
+              <div style={{fontSize:'0.6rem',color:c.col,fontFamily:'Orbitron',letterSpacing:'0.08em',marginBottom:2}}>{c.zone}</div>
+              <div style={{fontFamily:'Rajdhani',fontWeight:700,fontSize:'0.95rem',color:'#e2e8f0'}}>{c.ctrl}</div>
+              <div style={{fontSize:'0.75rem',color:'#64748b',fontFamily:'Rajdhani'}}>{c.sub}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* BLOC 2 — Démarrer & Arrêter */}
+      <div className="glass p-4">
+        <Label color="#0ea5e9">BLOC 2 — DÉMARRER {'&'} S'ARRÊTER SANS CALER</Label>
+
+        {/* Démarrage */}
+        <div style={{fontFamily:'Orbitron',fontSize:'0.6rem',color:'#4ade80',letterSpacing:'0.12em',marginBottom:10}}>
+          ▶ PROCÉDURE DE DÉMARRAGE
+        </div>
+        <div className="space-y-3 mb-4">
+          <Step n={1} color="#4ade80" title="Vérifications & mise en position"
+            desc="Béquille relevée, levier de vitesses en point mort (N) affiché sur le tableau de bord, kill-switch sur RUN."/>
+          <Step n={2} color="#4ade80" title="Démarrer le moteur"
+            desc="Clé sur ON. Embrayer (main gauche fond de course). Appuyer sur le démarreur — moteur lancé."/>
+          <Step n={3} color="#4ade80" title="Trouver le point de patinage"
+            desc="Passer en 1ère vitesse (pied gauche vers le bas). Relâcher l'embrayage très lentement. Tu sentiras la moto commencer à «tirer» : c'est le point de patinage. Maintiens cette position."/>
+          <Step n={4} color="#4ade80" title="Décoller en douceur"
+            desc="Donner 1-2mm de gaz (main droite) SIMULTANÉMENT en relâchant progressivement l'embrayage. La moto avance sans secousse."/>
+          <Step n={5} color="#4ade80" title="Passer les vitesses (2→3→4→5→6)"
+            desc="Couper les gaz → embrayer → lever le pied gauche → relâcher l'embrayage en redonnant les gaz. Changer de vitesse vers 20/30/50/70/90 km/h."/>
+        </div>
+
+        <hr className="sep"/>
+
+        {/* Arrêt */}
+        <div style={{fontFamily:'Orbitron',fontSize:'0.6rem',color:'#f87171',letterSpacing:'0.12em',marginBottom:10}}>
+          ■ PROCÉDURE D'ARRÊT
+        </div>
+        <div className="space-y-3 mb-4">
+          <Step n={1} color="#f87171" title="Anticiper et rétrograder"
+            desc="Relâcher les gaz en avance. Descendre les vitesses : 6→5→4→3→2 au fur et à mesure que la vitesse diminue."/>
+          <Step n={2} color="#f87171" title="Freiner progressivement"
+            desc="Frein avant (main droite) en priorité — environ 70 % de la force de freinage. Frein arrière (pied droit) pour stabiliser — 30 %."/>
+          <Step n={3} color="#f87171" title="Immobiliser la moto"
+            desc="À très basse vitesse, descendre en 1ère. Appliquer la règle d'or ci-dessous pour ne jamais caler."/>
+        </div>
+
+        {/* Règle d'or */}
+        <div className="golden p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span style={{fontSize:'1.1rem'}}>⭐</span>
+            <span style={{fontFamily:'Orbitron',fontSize:'0.65rem',color:'#fbbf24',letterSpacing:'0.12em',fontWeight:700}}>
+              RÈGLE D'OR — NE JAMAIS OUBLIER
+            </span>
+          </div>
+          <p style={{fontFamily:'Rajdhani',fontWeight:600,fontSize:'1.05rem',color:'#fde68a',lineHeight:1.55}}>
+            Lors d'un freinage, quand on arrive à très basse vitesse, il faut{' '}
+            <span style={{color:'#fbbf24',fontWeight:700,textDecoration:'underline dotted'}}>
+              toujours presser l'embrayage à fond (débrayer)
+            </span>{' '}
+            juste avant l'arrêt complet de la moto pour éviter de caler.
+          </p>
+          <div className="mt-3 flex items-center gap-2"
+            style={{fontFamily:'Share Tech Mono,monospace',fontSize:'0.68rem',color:'rgba(251,191,36,0.45)'}}>
+            <span>⚡</span>
+            <span>Main gauche → fond de course avant l'arrêt total</span>
+          </div>
+        </div>
+      </div>
+
+      {/* BLOC 3 — Checklist A2 */}
+      <div className={`glass p-4${allDone?' glowG':''}`}
+        style={allDone?{border:'1px solid rgba(74,222,128,0.38)'}:{}}>
+        <div className="flex items-center justify-between mb-1">
+          <Label color="#4ade80">BLOC 3 — CHECKLIST A2 AVANT DÉPART</Label>
+          <div className="flex items-center gap-2" style={{marginBottom:8}}>
+            <span style={{fontFamily:'Share Tech Mono,monospace',fontSize:'0.78rem',
+              color:allDone?'#4ade80':'#475569'}}>{done}/{cl.length}</span>
+            <button onClick={reset} className="bp p-2 rounded-lg"
+              style={{color:'#475569',background:'rgba(255,255,255,0.04)',border:'1px solid rgba(255,255,255,0.08)'}}>
+              <I.Reset size={14} color="#475569"/>
+            </button>
+          </div>
+        </div>
+        {/* Mini progress */}
+        <div style={{background:'rgba(255,255,255,0.05)',borderRadius:99,height:4,marginBottom:14,overflow:'hidden'}}>
+          <div style={{background:'linear-gradient(90deg,#4ade80,#0ea5e9)',
+            width:`${(done/cl.length)*100}%`,height:'100%',borderRadius:99,transition:'width .4s ease'}}/>
+        </div>
+        <div className="space-y-2">
+          {cl.map(item=>(
+            <button key={item.id} onClick={()=>toggle(item.id)} className="bp w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left nosel"
+              style={{
+                background:item.done?'rgba(74,222,128,0.07)':'rgba(255,255,255,0.025)',
+                border:`1px solid ${item.done?'rgba(74,222,128,0.28)':'rgba(255,255,255,0.07)'}`,
+                transition:'all .2s',
+              }}>
+              <div style={{
+                width:24,height:24,borderRadius:'50%',flexShrink:0,
+                background:item.done?'rgba(74,222,128,0.2)':'rgba(255,255,255,0.04)',
+                border:`2px solid ${item.done?'#4ade80':'rgba(255,255,255,0.14)'}`,
+                display:'flex',alignItems:'center',justifyContent:'center',
+                boxShadow:item.done?'0 0 8px rgba(74,222,128,0.5)':'none',
+                transition:'all .2s',
+              }}>
+                {item.done&&<I.Check size={13} color="#4ade80"/>}
+              </div>
+              <span style={{fontFamily:'Rajdhani',fontWeight:500,fontSize:'0.92rem',
+                color:item.done?'#4ade80':'#94a3b8',transition:'color .2s'}}>
+                {item.label}
+              </span>
+            </button>
+          ))}
+        </div>
+        {allDone&&(
+          <div className="mt-4 text-center py-3 rounded-xl ai"
+            style={{background:'rgba(74,222,128,0.07)',border:'1px solid rgba(74,222,128,0.28)'}}>
+            <span style={{color:'#4ade80',fontFamily:'Orbitron',fontSize:'0.66rem',letterSpacing:'0.15em'}}>
+              🏍️ MOTO PRÊTE — BONNE ROUTE !
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   APP ROOT
+═══════════════════════════════════════════ */
+function App() {
+  const [tab, setTab] = useState(0);
+
+  const tabs = [
+    {label:'COCKPIT',sub:'Objectif',icon:I.Target,color:'#0ea5e9',comp:CockpitTab},
+    {label:'ERREURS',sub:'Carnet',icon:I.Book,color:'#f87171',comp:ErreursTab},
+    {label:'MT-07',sub:'Terminal',icon:I.Zap,color:'#fbbf24',comp:TerminalTab},
+  ];
+
+  const Active = tabs[tab].comp;
+
+  return (
+    <div className="cyber-bg flex flex-col" style={{height:'100vh',height:'100dvh'}}>
+      {/* Header */}
+      <header style={{
+        flexShrink:0,display:'flex',alignItems:'center',justifyContent:'space-between',
+        paddingLeft:20,paddingRight:20,
+        paddingTop:'max(14px, env(safe-area-inset-top))',
+        paddingBottom:14,
+        background:'rgba(7,7,15,0.92)',
+        backdropFilter:'blur(20px)',WebkitBackdropFilter:'blur(20px)',
+        borderBottom:'1px solid rgba(14,165,233,0.12)',
+      }}>
+        <div style={{display:'flex',alignItems:'center',gap:12}}>
+          <span style={{fontSize:'1.5rem'}}>🏍️</span>
+          <div>
+            <div style={{fontFamily:'Orbitron',fontWeight:900,fontSize:'1.05rem',letterSpacing:'0.06em',color:'#e2e8f0',lineHeight:1}}>
+              MOTO<span style={{color:'#0ea5e9'}}>CODE</span>
+              <span style={{color:'#4ade80',fontSize:'0.6rem',marginLeft:4,verticalAlign:'middle'}}>PRO</span>
+            </div>
+            <div style={{fontFamily:'Share Tech Mono,monospace',fontSize:'0.58rem',color:'#334155',letterSpacing:'0.12em',marginTop:2}}>
+              ETM · A2 · MT-07 · v2.0
+            </div>
+          </div>
+        </div>
+        <div style={{display:'flex',alignItems:'center',gap:6}}>
+          <div className="pulse" style={{width:7,height:7,borderRadius:'50%',background:'#4ade80',boxShadow:'0 0 8px #4ade80'}}/>
+          <span style={{fontFamily:'Share Tech Mono,monospace',fontSize:'0.6rem',color:'#1e3a2f'}}>SYNC</span>
+        </div>
+      </header>
+
+      {/* Content */}
+      <main style={{flex:1,overflow:'hidden'}}>
+        <Active/>
+      </main>
+
+      {/* Bottom nav */}
+      <nav style={{
+        flexShrink:0,display:'flex',
+        background:'rgba(7,7,15,0.96)',
+        backdropFilter:'blur(20px)',WebkitBackdropFilter:'blur(20px)',
+        borderTop:'1px solid rgba(255,255,255,0.06)',
+        paddingBottom:'max(10px, env(safe-area-inset-bottom))',
+      }}>
+        {tabs.map((t,i)=>{
+          const active = tab===i;
+          const Ic = t.icon;
+          return (
+            <button key={i} onClick={()=>setTab(i)} className="bp"
+              style={{
+                flex:1,display:'flex',flexDirection:'column',alignItems:'center',
+                paddingTop:12,paddingBottom:8,gap:4,
+                background:active?`${t.color}0a`:'transparent',
+                borderTop:`2px solid ${active?t.color:'transparent'}`,
+                boxShadow:active?`0 -3px 14px ${t.color}1a`:'none',
+                transition:'all .2s',
+              }}>
+              <Ic size={22} color={active?t.color:'#2d3748'}/>
+              <span style={{
+                fontFamily:'Orbitron',fontSize:'0.52rem',letterSpacing:'0.12em',
+                color:active?t.color:'#2d3748',transition:'color .2s',
+              }}>{t.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
